@@ -126,6 +126,7 @@ Open → Locked → Closed
 ## Current Scope (Phase 2)
 **In Scope**:
 * End-to-end performance appraisal module (Objectives, Evaluation, HR approvals for realignment).
+* Performance Objectives Control Sheet & OKR alignment framework: [PERFORMANCE_OBJECTIVES_FY26_27_KB.md](file:///c:/Users/hardi/AppSheets/projects/Orbit/docs/PERFORMANCE_OBJECTIVES_FY26_27_KB.md).
 * Location-specific GPS check-in/out and automated shift processing.
 * Real-time leave balancing and expense claim tracking.
 * UAE localization: Dubai timezone, DD/MM/YYYY date formatting, alphanumeric passport fields.

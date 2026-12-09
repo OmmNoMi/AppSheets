@@ -189,6 +189,54 @@ Whenever instructed to access Chrome or interact with live user browser sessions
   2. Open the Antigravity extension landing page (`chrome-extension://eeijfnjmjelapkebgockoeaadonbchdd/static/browserLanding.html`).
   3. Invoke or direct the `/browser` subagent (`TypeName: "browser"`), which connects directly via the Antigravity Extension WebSocket bridge to control active tabs without session interruptions.
 
+
+### A11. AppSheet Bulk Creation Idempotency & Manager Dual-Ref Invariant
+When designing bulk creation actions (`REF_ACTION` looping `ADD_RECORD_TO`) and line manager visibility slices:
+- **2-Layer Idempotent Bulk Creation**:
+  1. *Layer 1 (Source Candidate Filter)*: Always exclude existing targets at the source using `NOT(IN([ID], SELECT(...)))` so zero duplicate rows are queued or processed:
+     `FILTER("Employee", AND(IN([Status], {"Confirmed", "Probation"}), [Project] = [_THISROW].[Input_Project], NOT(IN([ID], SELECT(ReviewEmployee[Employee], [Cycle] = [_THISROW].[ID])))))`
+  2. *Layer 2 (Atomic Worker Condition Guard)*: Guard the target creation action with `COUNT(...) = 0` to prevent duplicate creation even if triggered directly or via automation bots:
+     `AND(ISNOTBLANK([Input_Cycle]), COUNT(FILTER("ReviewEmployee", AND([Cycle] = [_THISROW].[Input_Cycle], [Employee] = [_THISROW].[ID]))) = 0)`
+- **Multi-Phase Sequential Lifecycle De-duplication**:
+  When evaluations or records are generated in sequential phases (e.g., Mid-Year `Cycle_Mid` vs Annual `Cycle_Annual`), the source filter must scope by `[Type]` dynamically derived from the parent record's status. This ensures previous phases do not block subsequent phases while completely preventing duplicate re-runs within the same phase.
+- **Line Manager Dual-Ref Matching Invariant**:
+  In schemas where `ReportingOfficer` can reference either `AppUser[ID]` or `Employee[ID]`, line manager slices and filtered navigation expressions MUST NEVER assume a single ID type. Always use the Dual-Match Invariant:
+  `OR([Employee].[ReportingOfficer] = ANY(Me[ID]), [Employee].[ReportingOfficer] = ANY(Me[Employee]))`
+  This guarantees 100% backward compatibility and fixes team visibility across all user account configurations.
+
+### A12. Non-Destructive Clone-Testing Protocol (Zero Production Data Deletion)
+When testing complex end-to-end workflows (such as Intake -> Client Generation -> Multi-Document Contract Compilation):
+- **Zero Production Data Deletion**: Strictly NEVER delete, wipe, or overwrite existing client, employee, or transaction data to perform a test or create a "clean state".
+- **Unique Test Persona Synthesis**: Always create distinct, isolated test clones with explicit test persona names (e.g. `Suite1Single SelfRegina`, `Suite4Dual SecondarySwapFirst`) that replicate the exact permutations needed.
+- **Full Coverage Multi-Suite Matrix**: Design minimal orthogonal test suites (e.g. Single Self, Single Third-Party, Dual Normal, Dual COB Auto-Swap, EAP, Self-Pay, Exclusion) so that 100% of app logic is validated in a single run without altering historical records.
+- **Client Handover Sanitization**: In client-facing communications, summarize the completed features and invite them to test directly. Never clutter client deliverables with internal test persona links or testing artifacts unless specifically requested.
+
+### A13. Contractual Scope Discipline & Phase Boundary Protocol
+When triaging client requests, bug reports, or feature inquiries:
+- **Zero Scope Creep on Completed Deliverables**: Strictly verify against the project's original SRS / SOW before treating an inquiry as an issue. If a capability (e.g., inline file attachments on leave forms) was never in the original specification, explicitly inform the client that the current phase is 100% completed and delivered.
+- **Strict Phase Deferral**: Never offer ad-hoc free development for unscoped features during maintenance. Log the requirement as a formal Change Request (CR) / enhancement and defer implementation to subsequent phases (e.g., Phase 3).
+- **Guide to Existing Workflows First**: Proactively direct users to existing functional workarounds already available in the app (e.g., uploading documents under *Employee Profile > Documents*) while maintaining the scope boundary.
+
+### A14. Physical Ledger Decoupled Sync & List Reference Invariant
+When designing or debugging multi-table ledger systems (e.g., AttendanceRequest -> AttendanceDaily -> LeaveAllocation):
+- **Physical Column Recalculation Rule**: Remember that physical columns (`Virtual? No`) with `AppFormula` only recalculate when that specific row is saved or touched via `LastEditOn = NOW()`.
+- **Zero Client UI Sync Chaining (Anti-Timeout)**: Never bundle child row generation and multi-table ledger resynchronization into a single synchronous button on the client device. Decouple via asynchronous server automation:
+  1. *Request Sync Guard*: Scheduled or trigger bots must guard with `[PendingRow] = 0` so request sync only executes after all child daily rows have physically landed.
+  2. *Allocation Reactive Delta*: Ledger allocation sync must listen reactively on `[_THISROW_BEFORE].[LeaveUsed] <> [_THISROW_AFTER].[LeaveUsed]`, preventing redundant ledger recalculations.
+- **List Reference Invariant**: In AppSheet Bot steps and `REF_ACTION`s, the **"List of row references"** property strictly accepts a List of keys (`LIST([Ref])`, `FILTER(...)`, `SELECT(...)`), never a boolean `Yes/No` expression. Boolean conditions belong exclusively in the Event condition or Step branch rule.
+
+### A15. AppSheet Identity Whitelist vs. Database Profile Invariant
+When managing user access, authentication, or troubleshooting "Access Denied" errors:
+- **Two-Tier Authentication Reality**: Adding or activating a row in an internal application table (e.g., `AppUser`, `Users`, `Employees`) does NOT grant access to the AppSheet application.
+- **Mandatory Whitelist Authorization**: The user's exact sign-in email address (or authorized workspace domain/subdomain) MUST be added to the **AppSheet Editor Users List (`Share > Users`)**.
+- **Domain & Subdomain Matching**: Enterprise OAuth strictly evaluates subdomains (e.g., `user@sub.domain.com` vs `user@domain.com`). Always ensure subdomains are either explicitly added to the Users list or configured under authorized Domain Authentication.
+- **USEREMAIL() Matching Invariant**: Ensure the email in the internal `AppUser` table matches the exact OAuth email logged into the browser, otherwise user profile slices (e.g. `Me` slice: `[Email] = USEREMAIL()`) return empty records.
+
+### A16. Evaluation Governance & First-Entry Lock Protocol
+When designing or supporting scoring, evaluation, or approval forms:
+- **The First-Entry Lock (`ISBLANK([_THIS])`)**: Applying `Editable_If: =ISBLANK([_THIS])` permanently locks the field once saved, preventing post-facto score tampering.
+- **Zero Client Backend Access**: Never grant end-users, team leads, or client managers direct AppSheet Editor or backend spreadsheet access to fix mistakes. Direct editor access introduces catastrophic risks to app schema, automations, and data integrity.
+- **Governed Reset Action Protocol**: If users need the ability to correct mistakes, build a role-guarded workflow action (e.g., "Re-open / Reset Self Evaluation" visible only to Reporting Officers or System Admins) that clears the target fields through standard application logic.
 ---
 
 ## Learning & Evolution Rules

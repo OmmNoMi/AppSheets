@@ -192,33 +192,39 @@ function generateTherapyContract(data) {
       'TELEHEALTH_CONSENT':  isAffirmative(data.ConsentTelehealth) || data.ShowTelehealthConsent === true || data.ShowTelehealthConsent === 'true',
       'REGINA_SUPERVISION':  (data.ProviderPreference && String(data.ProviderPreference).includes('Regina')) || data.ShowReginaSupervision === true || data.ShowReginaSupervision === 'true',
       'SHANNON_SUPERVISION': (data.ProviderPreference && String(data.ProviderPreference).includes('Shannon')) || data.ShowShannonSupervision === true || data.ShowShannonSupervision === 'true',
-      'INSURANCE_FORM':      Boolean(
-        data.ShowInsuranceForm === true ||
-        data.ShowInsuranceForm === 'true' ||
-        (
-          !(String(data.UseInsurance || '').toLowerCase().includes('self-pay') ||
-            String(data.UseInsurance || '').toLowerCase().includes('out-of-pocket') ||
-            String(data.UseInsurance || '').toLowerCase().includes('referral')) &&
-          (String(data.UseInsurance || '').trim().toLowerCase().startsWith('yes') ||
-           Boolean((data.PrimaryInsuranceCompany || data['{{InsuranceCompany}}']) && String(data.PrimaryInsuranceCompany || data['{{InsuranceCompany}}']).trim() !== ''))
-        )
-      ),
-      'SECONDARY_INSURANCE_FORM': Boolean(
-        data.AdditionalInsuranceCompany ||
-        data['{{AdditionalInsuranceCompany}}'] ||
+    const hasPrimaryInsurance = Boolean(
+      data.ShowInsuranceForm === true ||
+      data.ShowInsuranceForm === 'true' ||
+      (
+        !(String(data.UseInsurance || '').toLowerCase().includes('self-pay') ||
+          String(data.UseInsurance || '').toLowerCase().includes('out-of-pocket') ||
+          String(data.UseInsurance || '').toLowerCase().includes('referral') ||
+          String(data.UseInsurance || '').trim().toLowerCase() === 'no') &&
+        (String(data.UseInsurance || '').trim().toLowerCase().startsWith('yes') ||
+         Boolean((data.PrimaryInsuranceCompany || data['{{InsuranceCompany}}']) && String(data.PrimaryInsuranceCompany || data['{{InsuranceCompany}}']).trim() !== ''))
+      )
+    );
+
+    const hasSecondaryInsurance = Boolean(
+      hasPrimaryInsurance &&
+      (data.AdditionalInsuranceCompany || data['{{AdditionalInsuranceCompany}}']) &&
+      (
         data.ShowSecondaryInsuranceForm === true ||
         data.ShowSecondaryInsuranceForm === 'true' ||
         (data.OnlyInsurancePlan && String(data.OnlyInsurancePlan).trim().toLowerCase().startsWith('no')) ||
         (data.UseInsurance && String(data.UseInsurance).toLowerCase().includes('secondary'))
-      ),
-      'COB_FORM':            Boolean(
-        data.AdditionalInsuranceCompany ||
-        data['{{AdditionalInsuranceCompany}}'] ||
-        data.ShowCOBForm === true ||
-        data.ShowCOBForm === 'true' ||
-        (data.OnlyInsurancePlan && String(data.OnlyInsurancePlan).trim().toLowerCase().startsWith('no')) ||
-        (data.UseInsurance && String(data.UseInsurance).toLowerCase().includes('secondary'))
       )
+    );
+
+    const conditions = {
+      'EMAIL_CONSENT':            isAffirmative(data.ConsentEmail) || data.ShowEmailConsent === true || data.ShowEmailConsent === 'true',
+      'TEXT_CONSENT':             isTextConsent(data.ConsentMobileSMS) || data.ShowTextConsent === true || data.ShowTextConsent === 'true',
+      'TELEHEALTH_CONSENT':       isAffirmative(data.ConsentTelehealth) || data.ShowTelehealthConsent === true || data.ShowTelehealthConsent === 'true',
+      'REGINA_SUPERVISION':       (data.ProviderPreference && String(data.ProviderPreference).includes('Regina')) || data.ShowReginaSupervision === true || data.ShowReginaSupervision === 'true',
+      'SHANNON_SUPERVISION':      (data.ProviderPreference && String(data.ProviderPreference).includes('Shannon')) || data.ShowShannonSupervision === true || data.ShowShannonSupervision === 'true',
+      'INSURANCE_FORM':           hasPrimaryInsurance,
+      'SECONDARY_INSURANCE_FORM': hasSecondaryInsurance,
+      'COB_FORM':                 hasSecondaryInsurance
     };
 
     // 5. Create Document

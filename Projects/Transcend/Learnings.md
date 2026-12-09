@@ -114,3 +114,29 @@
 **Solution**: AppSheet loses scope of the active row triggering the bot during multi-step actions. You must explicitly prefix the path with `[_THISROW]` (e.g., `[_THISROW].[FormIntake].[Medication Name]`) to cross-reference columns cleanly.
 **Tested**: Yes
 **Reusable**: Yes — mandatory for all multi-step row generation loops.
+
+
+---
+
+### Schema & Workflow: November 2026 David Phelan Enhancements
+
+#### 1. Payment Table Schema Reconciliation (12 vs. 21 Columns)
+- **Problem**: AppSheet reported `Table 'Payment' has fewer columns (12) than expected (21)`.
+- **Root Cause**: The Google Sheet `Payment` tab originally held only 12 basic transaction columns, whereas AppSheet's `Payment_Schema` expected 21 columns (incorporating intake form card & billing address fields).
+- **Solution**: Appended the 9 missing intake columns (`NameOnCard`, `TypeOfCard`, `IsCreditCard`, `CardNumber`, `CardExpirationDate`, `SecurityCode`, `BillingStreetAddress`, `BillingCity`, `BillingZipCode`) to row 1 of the Google Sheet, placed after `LastEditOn`. Native AppSheet schema regeneration cleared the warning to 0 errors.
+
+#### 2. Conditional Auto-Fill for Payment Billing Details
+- **Requirement**: Auto-populate client intake card details only when `PaymentMethod` is "Credit Card", keeping fields blank otherwise and fully editable.
+- **Pattern**: Placed in `Initial_Value` of card/billing columns:
+  `IF(IN([PaymentMethod], {"Credit Card", "Master Card", "Visa"}), [ClientID].[Intake Column Name], "")`
+
+#### 3. Cascading Client-Session Selection & Labeling
+- **Requirement**: Selecting a Client in the Payment form must display only that client's sessions with a human-readable description instead of raw UUIDs.
+- **Pattern**:
+  - `Valid_If` on `SessionID`: `IF(ISNOTBLANK([ClientID]), SELECT(SessionNotes[ID], [Client] = [_THISROW].[ClientID]), LIST())`
+  - Virtual Column `Label` on `SessionNotes`: `CONCATENATE(TEXT([Date], "YYYY-MM-DD"), " - ", [Client].[FirstName], " ", [Client].[LastName], " (", [SessionType], ")")` set as `Label = TRUE`.
+
+#### 4. Clinical Note Categories & Next Session Scheduling
+- **Categories**: Added `General` and `ERP` to `SessionNotes[Category]` Enum with `AllowOtherValues = TRUE` for on-the-fly custom category creation.
+- **Next Session**: Added `NextSessionDateTime` with `Initial_Value = TODAY() + 7`, visible in the note entry form and the inline session details table.
+- **Table Text Wrapping**: Clarified that native AppSheet Table Views truncate text by design; full clinical notes are viewed via tap-to-Detail or Deck view layout.

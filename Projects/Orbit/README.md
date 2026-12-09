@@ -44,3 +44,10 @@ The application uses a robust Google Sheets backend with the following key opera
 - **Database:** Google Sheets.
 - **Automation:** AppSheet Bots (e.g., auto-allocating TOIL, syncing AppUsers) combined with Google Apps Script for automated folder generation and document creation.
 - **Security & Access Control:** Six distinct persona levels (SuperAdmin, HRManager, HRStaff, LineManager, Employee, FinanceAdmin) dictating row-level access and editing capabilities.
+
+## Project Documentation & Knowledge Base
+- **Performance Objectives FY 2026–2027 Knowledge Base:** [`docs/PERFORMANCE_OBJECTIVES_FY26_27_KB.md`](file:///c:/Users/hardi/AppSheets/projects/Orbit/docs/PERFORMANCE_OBJECTIVES_FY26_27_KB.md)
+- **Source Control Sheet Data:** [`docs/BLR_WORLD_Performance_Objectives_FY2026_2027.csv`](file:///c:/Users/hardi/AppSheets/projects/Orbit/docs/BLR_WORLD_Performance_Objectives_FY2026_2027.csv)
+- **Project Specifications & SOW:** [`ProjectInfo.md`](file:///c:/Users/hardi/AppSheets/projects/Orbit/ProjectInfo.md)
+- **Architecture Decisions Log:** [`Decisions.md`](file:///c:/Users/hardi/AppSheets/projects/Orbit/Decisions.md)
+- **Project Learnings:** [`Learnings.md`](file:///c:/Users/hardi/AppSheets/projects/Orbit/Learnings.md)

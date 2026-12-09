@@ -66,3 +66,21 @@ Spreadsheets are the source of truth. Analyze cell-level histories to resolve da
    * File columns (like `EmailPreview`) store static files. Opening the file preview only reads the existing file on Drive.
    * To force PDF regeneration after editing a Google Doc template, trigger the automation Bot (e.g., Edit record > Save), allow 5–10s for the backend file write, sync, and hard-refresh (`Cmd+Shift+R`).
 
+---
+
+## 6. Decoding AppSheet Audit History JSON Logs
+
+When analyzing raw JSON logs exported from AppSheet's Audit History:
+1. **`appStartTime` vs. `lastSyncTime`**:
+   * `appStartTime`: Timestamp when the user physically launched/opened the app on their device.
+   * `lastSyncTime` / `dataStamp`: Timestamp when the app successfully pulled or pushed data with Google Cloud.
+   * A large gap between `appStartTime` and `lastSyncTime` indicates the app was operating on cached local data.
+2. **`tzOffset` (Timezone Verification)**:
+   * Evaluated in negative minutes from UTC. E.g., `-180` = UTC+3 (Riyadh / KSA / Kuwait), `-240` = UTC+4 (Dubai / UAE), `-330` = UTC+5:30 (IST). Always check this to confirm the user's physical regional time.
+3. **`Operation: "App sync"` vs. `Operation: "ChangeData"`**:
+   * `Operation: "App sync"` with `RecordType: "Start"` / `"Stop"` and `initiatedBy: "AppStart"`: Indicates read-only data synchronization. **No form submissions, button presses, or check-ins occurred during this log.**
+   * `Operation: "ChangeData"` with `RecordType: "Add"` / `"Update"`: Indicates an actual data change was committed from the client to the server.
+4. **Investigating Missing Reminders**:
+   * If an employee receives a "Missing Check-in" alert despite claiming they logged in, inspect the audit log. If only `Operation: "App sync"` exists at shift start without a matching `ChangeData (Add row)` on `AttendanceDaily`, the check-in was never committed to the cloud before the reminder bot ran.
+
+
