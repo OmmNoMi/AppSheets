@@ -12,10 +12,11 @@ SCRIPTS_DIR = os.path.join(CMF_DIR, "scripts")
 LOGO_PATH = os.path.join(BASE_DIR, r".agents\brand\ommnomi_logo.png")
 CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
-SURVEY_CSV = r"C:\Users\hardi\Downloads\WCH - Survey.csv"
-SUBTABLE_CSV = r"C:\Users\hardi\Downloads\WCH - SubTable.csv"
-SUBSUBTABLE_CSV = r"C:\Users\hardi\Downloads\WCH - SubSubTable.csv"
-APPVARS_CSV = r"C:\Users\hardi\Downloads\WCH - AppVariables.csv"
+DATA_DIR = os.path.join(CMF_DIR, "data")
+SURVEY_CSV = os.path.join(DATA_DIR, "WCH - Survey.csv") if os.path.exists(os.path.join(DATA_DIR, "WCH - Survey.csv")) else r"C:\Users\hardi\Downloads\WCH - Survey.csv"
+SUBTABLE_CSV = os.path.join(DATA_DIR, "WCH - SubTable.csv") if os.path.exists(os.path.join(DATA_DIR, "WCH - SubTable.csv")) else r"C:\Users\hardi\Downloads\WCH - SubTable.csv"
+SUBSUBTABLE_CSV = os.path.join(DATA_DIR, "WCH - SubSubTable.csv") if os.path.exists(os.path.join(DATA_DIR, "WCH - SubSubTable.csv")) else r"C:\Users\hardi\Downloads\WCH - SubSubTable.csv"
+APPVARS_CSV = os.path.join(DATA_DIR, "WCH - AppVariables.csv") if os.path.exists(os.path.join(DATA_DIR, "WCH - AppVariables.csv")) else r"C:\Users\hardi\Downloads\WCH - AppVariables.csv"
 
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
@@ -1361,7 +1362,7 @@ table.survey-tbl td.highlight {
         </tbody>
     </table>
     '''
-    html.append(render_q("Q2 & Q3.", "Capital Arranged Over Enterprise Duration and Loan Usage", q_d2_html))
+    html.append(render_q("Q3.", "How did you use the loans taken from different sources?", q_d2_html))
     
     q_d4_sel = resolve_list(r.get('FundingExperience'))
     html.append(render_q("Q4.", "What has been your experience in funding your business? (Multiselect)", render_checkboxes(FUNDING_EXP_OPTS, q_d4_sel, inline=False)))
@@ -1718,36 +1719,64 @@ def compile_pdf(html_path, pdf_path):
 
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) > 1 and sys.argv[1] == "--all":
-        targets = [
-            ("KAT-3", "Pushpa_Bdhurv"),
-            ("KUM-6", "Sunita_Sharma"),
-            ("KUM-7", "Geeta_Devi"),
-            ("KAT-7", "Urmila_Devi"),
-            ("KUM-9", "Monika"),
-            ("VRI-5", "Hina_Bairwa")
-        ]
+    import argparse
+    
+    parser = argparse.ArgumentParser(description="Generate Individual WE Questionnaire Dossiers (HTML & PDF)")
+    parser.add_argument("--investigator", default=None, help="Filter by Investigator ID (e.g., PAR, KAT, KUM, VRI)")
+    parser.add_argument("--district", default=None, help="Filter by District (e.g., Baran, Dausa, Churu)")
+    parser.add_argument("--id", default=None, help="Specific Survey ID (e.g., PAR-1)")
+    parser.add_argument("--all", action="store_true", help="Generate for all working respondents")
+    parser.add_argument("--par", action="store_true", help="Generate for all Pradeep (PAR) respondents")
+    
+    args = parser.parse_args()
+    
+    # Filter dataset
+    working_df = df_survey[df_survey['Status'] == 'Working'].copy()
+    if working_df.empty:
+        working_df = df_survey[df_survey['Status'] != 'Dummy'].copy()
+        
+    if args.id:
+        target_df = working_df[working_df['ID'] == args.id]
+    elif args.investigator:
+        target_df = working_df[working_df['InvestigatorID'] == args.investigator]
+    elif args.district:
+        target_df = working_df[working_df['District'].astype(str).str.contains(args.district, case=False, na=False)]
+    elif args.all:
+        target_df = working_df
+    elif args.par or len(sys.argv) == 1:
+        # Default to PAR (Pradeep) respondents
+        target_df = working_df[working_df['InvestigatorID'] == 'PAR']
+        if target_df.empty:
+            target_df = working_df[working_df['District'].astype(str).str.contains('BARAN', case=False, na=False)]
     else:
-        targets = [
-            ("KAT-7", "Urmila_Devi"),
-            ("KUM-9", "Monika"),
-            ("VRI-5", "Hina_Bairwa")
-        ]
+        target_df = working_df[working_df['InvestigatorID'] == 'PAR']
 
+    print(f"Target respondents count: {len(target_df)}")
+    
     generated_files = []
-    for sid, clean_name in targets:
+    for _, r_row in target_df.iterrows():
+        sid = str(r_row['ID']).strip()
+        raw_name = str(r_row.get('RespondentName', 'Unknown')).strip()
+        clean_name = re.sub(r'[^a-zA-Z0-9]', '_', raw_name)
+        while '__' in clean_name:
+            clean_name = clean_name.replace('__', '_')
+        clean_name = clean_name.strip('_') or "Respondent"
+        
         print(f"\n================ Processing {sid} ({clean_name}) ================")
-        doc_html = generate_respondent_html(sid)
-        html_file = os.path.join(REPORTS_DIR, f"{sid}_{clean_name}_Questionnaire.html")
-        pdf_file = os.path.join(REPORTS_DIR, f"{sid}_{clean_name}_Questionnaire.pdf")
-        
-        with open(html_file, "w", encoding="utf-8") as f:
-            f.write(doc_html)
-        print(f"[OK] Saved HTML to {html_file}")
-        
-        success = compile_pdf(html_file, pdf_file)
-        if success:
-            generated_files.append((sid, html_file, pdf_file))
+        try:
+            doc_html = generate_respondent_html(sid)
+            html_file = os.path.join(REPORTS_DIR, f"{sid}_{clean_name}_Questionnaire.html")
+            pdf_file = os.path.join(REPORTS_DIR, f"{sid}_{clean_name}_Questionnaire.pdf")
+            
+            with open(html_file, "w", encoding="utf-8") as f:
+                f.write(doc_html)
+            print(f"[OK] Saved HTML to {html_file}")
+            
+            success = compile_pdf(html_file, pdf_file)
+            if success:
+                generated_files.append((sid, html_file, pdf_file))
+        except Exception as ex:
+            print(f"[ERROR] Failed to process {sid}: {ex}")
 
     print(f"\nAll done! Successfully generated {len(generated_files)} questionnaire dossiers with 100% strict verification.")
 

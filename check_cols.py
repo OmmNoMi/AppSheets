@@ -1,10 +1,14 @@
-with open('projects/CmF_SHG_Women_Entrepreneurs/scripts/divide_sections_exact_76q.js', 'r', encoding='utf-8') as f:
-    text = f.read()
+import json
 
-import re
-# print columns in Section C, D, E, F, G, H, I
-for sec in ['secA', 'secB', 'secC', 'secD', 'secE', 'secF', 'secG', 'secH', 'secI']:
-    m = re.search(r'const ' + sec + r'Cols\s*=\s*\[(.*?)\];', text, re.DOTALL)
-    if m:
-        cols = [c.strip().strip("'\"") for c in m.group(1).split(',') if c.strip()]
-        print(f"{sec}: {len(cols)} columns -> {cols[:6]} ...")
+with open(r'C:\Users\hardi\.gemini\antigravity\brain\7189b797-f104-4410-b586-401027c377c8\.system_generated\logs\transcript.jsonl', 'r', encoding='utf-8') as f:
+    for line in f:
+        if 'matchingInsuranceCols' in line:
+            data = json.loads(line)
+            c = data.get('content', '')
+            for part in c.split('```json'):
+                if 'colsCount' in part:
+                    raw_json = part.split('```')[0].strip()
+                    parsed = json.loads(raw_json)
+                    for col in parsed['matchingInsuranceCols']:
+                        if 'only' in col.lower() or 'plan' in col.lower():
+                            print(f"{repr(col)} (length={len(col)})")

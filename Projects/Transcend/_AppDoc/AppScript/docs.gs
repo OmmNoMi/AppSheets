@@ -135,6 +135,18 @@ function createGoogleDoc(fileObj, paramObj, conditionsObj) {
     }
     log('INFO', ctx, `Replaced ${replacementCount} placeholder keys.`);
 
+    // --- Clean up leftover section tags ---
+    body.replaceText('\\{\\{START_[A-Z0-9_]+\\}\\}', '');
+    body.replaceText('\\{\\{END_[A-Z0-9_]+\\}\\}', '');
+    if (header) {
+      header.replaceText('\\{\\{START_[A-Z0-9_]+\\}\\}', '');
+      header.replaceText('\\{\\{END_[A-Z0-9_]+\\}\\}', '');
+    }
+    if (footer) {
+      footer.replaceText('\\{\\{START_[A-Z0-9_]+\\}\\}', '');
+      footer.replaceText('\\{\\{END_[A-Z0-9_]+\\}\\}', '');
+    }
+
     // --- Clean up Blank Pages & Orphaned Page Breaks ---
     cleanUpBlankPages(body);
 
@@ -208,6 +220,24 @@ function removeOrKeepSection(body, startTag, endTag, shouldShow) {
 
   if (shouldShow) {
     log('INFO', ctx, `SHOW section: Keeping "${startTag}" content and removing markers.`);
+
+    // Ensure Supervised Therapy Disclosure starts on a fresh page
+    if (startTag.includes('SUPERVISION')) {
+      const idx = parent.getChildIndex(startPara);
+      if (idx > 0) {
+        const prev = parent.getChild(idx - 1);
+        const prevType = prev.getType();
+        let hasPageBreak = prevType === DocumentApp.ElementType.PAGE_BREAK;
+        if (!hasPageBreak && prevType === DocumentApp.ElementType.PARAGRAPH) {
+          hasPageBreak = Boolean(prev.asParagraph().findElement(DocumentApp.ElementType.PAGE_BREAK));
+        }
+        if (!hasPageBreak) {
+          log('INFO', ctx, `Inserting PageBreak before "${startTag}" so it starts on a fresh page.`);
+          parent.insertPageBreak(idx);
+        }
+      }
+    }
+
     body.replaceText(escapeRegex(startTag), '');
     body.replaceText(escapeRegex(endTag), '');
   } else {
